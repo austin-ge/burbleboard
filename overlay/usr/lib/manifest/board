@@ -1,0 +1,140 @@
+#!/bin/sh
+# Main loop: wait for Wi-Fi, the clock and the page, show the page, and keep
+# it showing. Whenever the page can't be shown, say why on the TV instead.
+SET=/run/manifest/set
+IF=wlan0
+get() { cat "$SET/$1" 2>/dev/null; }
+setfont -C /dev/tty1 /usr/lib/manifest/font.psf.gz 2>/dev/null
+
+URL=$(get PAGE_URL); SSID=$(get WIFI_NAME)
+case $URL in ''|*://*) ;; *) URL="https://$URL" ;; esac
+ZOOM=$(get ZOOM); printf '%s' "$ZOOM" | grep -Eqx '[0-9]+(\.[0-9]+)?' || ZOOM=1.0
+RES=$(get RESOLUTION); RESTART_AT=$(get RESTART_AT)
+TZ=$(get TIMEZONE); [ -n "$TZ" ] && [ -f "/usr/share/zoneinfo/$TZ" ] || TZ=America/Chicago
+export TZ
+case $(get ROTATE) in 90) ROT=90 ;; 180) ROT=180 ;; 270) ROT=270 ;; *) ROT=0 ;; esac
+
+uptime_s() { cut -d. -f1 /proc/uptime; }
+
+last=
+status() { # status "headline" "detail"
+	[ "$1$2" = "$last" ] && return
+	last="$1$2"
+	printf '\033[2J\033[H\n\n    MANIFEST BOARD  %s\n\n    %s\n\n    %s\n' "$(hostname)" "$1" "$2"
+	echo "$1 $2" >&2
+}
+
+wifi_up() { ip -4 addr show dev $IF 2>/dev/null | grep -q 'inet '; }
+
+wifi_problem() {
+	if [ ! -e /sys/class/net/$IF ]; then
+		status "Starting Wi-Fi..." ""
+	elif journalctl -b -u manifest-wifi -o cat --since=-2min 2>/dev/null | grep -q WRONG_KEY; then
+		status "Wi-Fi password was rejected by: $SSID" "Check WIFI_PASSWORD in manifest.txt on the SD card."
+	elif [ "$(uptime_s)" -gt 60 ] && ! wpa_cli -i $IF status 2>/dev/null | grep -q '^wpa_state=COMPLETED'; then
+		status "Can't connect to Wi-Fi: $SSID" "Check the name, and that the router has 2.4 GHz turned on (this Pi can't use 5 GHz)."
+	else
+		status "Connecting to Wi-Fi: $SSID" ""
+	fi
+}
+
+# A Pi has no clock battery, and secure pages fail if the date is wrong.
+# Normally NTP sets it; if NTP is blocked, use the web server's own Date.
+clock_ok() { [ -e /run/systemd/timesync/synchronized ] || [ -e /run/manifest/clock ]; }
+clock_from_web() {
+	d=$(curl -sk -m 15 -o /dev/null -D - "$URL" | tr -d '\r' | sed -n 's/^[Dd]ate: //p' | tail -1)
+	[ -n "$d" ] && date -s "$d" >/dev/null 2>&1 && touch /run/manifest/clock
+}
+
+# Any answer except a server error counts as reachable.
+page_ok() {
+	code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$URL")
+	case $code in 000|5??) return 1 ;; esac
+}
+
+# Two ways to draw: inside cage (a one-window compositor), or, if that won't
+# stay up, with the browser driving the HDMI output directly.
+renderer=cage
+start_browser() {
+	# Text is painted by the CPU: GPU painting garbled it in testing, and a
+	# mostly still page doesn't need it. The GPU still puts it on screen.
+	set -- WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 COG_PLATFORM_WL_VIEW_FULLSCREEN=1 LIBSEAT_BACKEND=seatd WLR_LIBINPUT_NO_DEVICES=1 \
+		URL="$URL" ZOOM="$ZOOM" ROT="$ROT"
+	# Only ask for a resolution the TV actually offers.
+	if [ -n "$RES" ] && cat /sys/class/drm/card*-*/modes 2>/dev/null | grep -Fqx "$RES"; then
+		set -- "$@" RES="$RES" COG_PLATFORM_DRM_VIDEO_MODE="$RES"
+	fi
+	rm -rf /run/kiosk; install -d -m 700 -o kiosk -g kiosk /run/kiosk
+	env -i PATH=/usr/bin:/bin LANG=C.UTF-8 TZ="$TZ" HOME=/run/kiosk XDG_RUNTIME_DIR=/run/kiosk "$@" \
+		setpriv --reuid kiosk --regid kiosk --init-groups --no-new-privs \
+		/usr/lib/manifest/browser $renderer >&2 &
+	pid=$!
+	last=
+}
+running() { [ -e /proc/$pid/exe ]; }   # false for an exited, unreaped child
+stop_browser() {
+	kill $pid 2>/dev/null
+	for _ in 1 2 3 4 5; do running || break; sleep 1; done
+	kill -9 $pid 2>/dev/null
+	wait $pid 2>/dev/null; echo "Browser stopped (code $?, renderer $renderer)" >&2
+}
+
+nightly() {
+	[ -n "$RESTART_AT" ] && clock_ok && [ "$(uptime_s)" -gt 7200 ] &&
+		[ "$(date +%H:%M)" = "$RESTART_AT" ] && systemctl reboot
+}
+
+if [ -z "$URL" ] || [ -z "$SSID" ]; then
+	status "Not set up yet." "Put the SD card in a computer and fill in WIFI_NAME, WIFI_PASSWORD and PAGE_URL in manifest.txt."
+	exec sleep infinity
+fi
+
+n=0
+while [ ! -e /dev/dri/card0 ] && [ ! -e /dev/dri/card1 ] && [ $n -lt 30 ]; do sleep 1; n=$((n + 1)); done
+
+offline_since=$(uptime_s)
+while :; do
+	# ---- get to the point where the page can load ----
+	while :; do
+		nightly
+		if ! wifi_up; then
+			wifi_problem
+			# The Wi-Fi chip occasionally wedges; a restart clears it.
+			[ $(($(uptime_s) - offline_since)) -gt 900 ] && systemctl reboot
+			sleep 2; continue
+		fi
+		if ! clock_ok; then
+			status "Wi-Fi connected. Setting the clock..." ""
+			: "${clock_wait:=$(uptime_s)}"
+			[ $(($(uptime_s) - clock_wait)) -gt 20 ] && clock_from_web
+			# Neither source works: carry on with the image's build date.
+			[ $(($(uptime_s) - clock_wait)) -gt 90 ] && touch /run/manifest/clock
+			sleep 1; continue
+		fi
+		page_ok && break
+		offline_since=$(uptime_s)
+		status "Wi-Fi is connected, but the page isn't answering. Retrying..." "$URL"
+		sleep 5
+	done
+
+	# ---- show it, and watch it ----
+	status "Loading..." "$URL"
+	start_browser
+	started=$(uptime_s); fails=0; next=$((started + 30))
+	while running; do
+		sleep 3
+		nightly
+		[ "$(uptime_s)" -lt $next ] && continue
+		if page_ok; then fails=0; else fails=$((fails + 1)); fi
+		# About 90 seconds unreachable: an old manifest is worse than none.
+		[ $fails -ge 3 ] && break
+		next=$(($(uptime_s) + 30))
+	done
+	stop_browser
+	offline_since=$(uptime_s)
+	# Died soon after starting? Try the other way of drawing to the screen.
+	if [ $(($(uptime_s) - started)) -lt 45 ] && [ $fails -lt 3 ]; then
+		[ $renderer = cage ] && renderer=direct || renderer=cage
+		sleep 3
+	fi
+done

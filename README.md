@@ -1,1 +1,37 @@
 # burbleboard
+
+An SD card image for the Raspberry Pi Zero 2 W. It joins Wi-Fi and shows one web page full screen. No desktop, no logins, no SSH.
+
+## Set up a board
+
+First build `manifest-board.img.xz` (see [Build](#build) below).
+
+1. Open Raspberry Pi Imager. Pick **Raspberry Pi Zero 2 W**, then **Use custom** and choose `manifest-board.img.xz`. If it offers to apply OS customisation settings, say **No**.
+2. When it finishes, unplug the card and plug it back in. A drive called **MANIFEST** appears.
+3. Open `manifest.txt` on it and fill in `WIFI_NAME`, `WIFI_PASSWORD` and `PAGE_URL`. Save and eject.
+4. Put the card in the Pi and power it on.
+
+For the other boards, flash again and copy the same `manifest.txt` onto each card. To change something later, edit that file again; there is no need to reflash.
+
+## Good to know
+
+- The Zero 2 W only sees **2.4 GHz** Wi-Fi, using WPA2 or an open network. WPA3-only networks and "click to accept" login pages won't work.
+- The page has to open without anyone logging in. Nothing is remembered between restarts.
+- When the page can't be shown, the TV says why (wrong password, no Wi-Fi, page not answering).
+- If the page is unreachable for about 90 seconds, it is taken down so nobody reads an old manifest. It returns by itself.
+- The card is never written to while running, so cutting the power is safe.
+- It restarts nightly at `RESTART_AT`, and also after a freeze or 15 minutes without Wi-Fi.
+- Tested in emulators only so far, not yet on a real Pi.
+- There are no automatic updates. To update, rebuild and reflash.
+
+## Build
+
+On Debian or Ubuntu, as root (packages needed are listed at the top of the script):
+
+```bash
+sudo ./build.sh
+```
+
+The image lands in `out/`. `boot/` holds the files on the MANIFEST drive and `overlay/` holds everything added to the base system; the main script is `overlay/usr/lib/manifest/board`.
+
+Keep `boot/manifest.txt` blank in this repo. Your Wi-Fi password belongs only on the SD card.

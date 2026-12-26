@@ -1,0 +1,61 @@
+#!/bin/sh
+# Turns manifest.txt (on the boot partition) into runtime settings in /run.
+# Values are only ever copied as text, never executed.
+CONF=${1:-/boot/firmware/manifest.txt}
+OUT=${2:-/run/manifest}
+umask 077
+mkdir -p "$OUT/set"
+
+# Accept Windows line endings, a UTF-8 BOM and stray spaces.
+tr -d '\r' < "$CONF" | sed '1s/^\xef\xbb\xbf//; s/^[[:space:]]*//; s/[[:space:]]*$//' |
+while IFS= read -r line || [ -n "$line" ]; do
+	case $line in '#'*) continue ;; *=*) ;; *) continue ;; esac
+	key=$(printf '%s' "${line%%=*}" | tr -d '[:space:]')
+	val=$(printf '%s' "${line#*=}" | sed 's/^[[:space:]]*//')
+	case $key in
+	WIFI_NAME|WIFI_PASSWORD|PAGE_URL|ZOOM|ROTATE|RESOLUTION|TIMEZONE|WIFI_COUNTRY|RESTART_AT)
+		printf '%s' "$val" > "$OUT/set/$key" ;;
+	esac
+done
+
+get() { cat "$OUT/set/$1" 2>/dev/null; }
+
+ssid=$(get WIFI_NAME); pass=$(get WIFI_PASSWORD); country=$(get WIFI_COUNTRY)
+case $country in [A-Z][A-Z]) ;; *) country=US ;; esac
+{
+	echo "ctrl_interface=/run/wpa_supplicant"
+	echo "country=$country"
+	if [ -n "$ssid" ]; then
+		echo "network={"
+		# hex form, so any character in the name is safe
+		printf '\tssid=%s\n' "$(printf '%s' "$ssid" | od -An -v -tx1 | tr -d ' \n')"
+		printf '\tscan_ssid=1\n'
+		if [ -z "$pass" ]; then
+			printf '\tkey_mgmt=NONE\n'
+		else
+			printf '\tkey_mgmt=WPA-PSK WPA-PSK-SHA256\n'
+			if printf '%s' "$pass" | grep -Eqx '[0-9A-Fa-f]{64}'; then
+				printf '\tpsk=%s\n' "$pass"
+			else
+				printf '\tpsk="%s"\n' "$pass"
+			fi
+		fi
+		echo "}"
+	fi
+} > "$OUT/wpa.conf"
+
+[ "$OUT" = /run/manifest ] || exit 0
+
+# Each board gets its own name on the network, from its serial number.
+serial=$(tr -d '\0' < /proc/device-tree/serial-number 2>/dev/null | tail -c 4)
+echo "manifest-${serial:-board}" > /proc/sys/kernel/hostname
+
+# Compressed swap in RAM: the Zero 2 W only has 512 MB.
+if modprobe zram 2>/dev/null; then
+	echo zstd > /sys/block/zram0/comp_algorithm
+	echo 512M > /sys/block/zram0/disksize
+	mkswap /dev/zram0 >/dev/null && swapon -p 100 /dev/zram0
+	echo 100 > /proc/sys/vm/swappiness
+	echo 0 > /proc/sys/vm/page-cluster
+fi
+exit 0

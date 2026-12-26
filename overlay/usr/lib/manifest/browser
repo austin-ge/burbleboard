@@ -1,0 +1,17 @@
+#!/bin/sh
+# Started by "board" as the unprivileged kiosk user: browser cage|direct
+show() { exec cog "$@" --scale="$ZOOM" --bg-color=black --webprocess-failure=exit "$URL"; }
+
+case $1 in
+cage)
+	exec cage -- "$0" inside ;;
+inside)
+	# Running in cage: set up the screen, then become the browser.
+	out=$(wlr-randr | sed -n '1s/ .*//p')
+	[ -z "$RES" ] || wlr-randr --output "$out" --mode "$RES"
+	[ "$ROT" = 0 ] || wlr-randr --output "$out" --transform "$ROT"
+	show --platform=wl ;;
+direct)
+	# cog counts quarter turns, in the same direction as wlr-randr
+	show --platform=drm --platform-params="renderer=gles,rotation=$((ROT / 90))" ;;
+esac

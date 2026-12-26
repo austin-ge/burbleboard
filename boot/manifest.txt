@@ -1,0 +1,24 @@
+# ================= MANIFEST BOARD SETTINGS =================
+# Fill in the first three lines, save, eject, put the card in the Pi.
+# Type values exactly as they are: no quotes, nothing after them.
+
+WIFI_NAME=
+WIFI_PASSWORD=
+PAGE_URL=
+
+# ---------------- optional, fine as they are ----------------
+
+# Make everything on the page bigger or smaller (1.5 = 50% bigger)
+ZOOM=1.0
+
+# For a TV mounted sideways. 90 = TV turned clockwise, 270 = counter-clockwise
+ROTATE=0
+
+# TV resolution. Use 1280x720 for an older TV or a sluggish page
+RESOLUTION=1920x1080
+
+TIMEZONE=America/Chicago
+WIFI_COUNTRY=US
+
+# Restart itself every night at this time (24-hour). Blank = never
+RESTART_AT=04:00

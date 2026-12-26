@@ -1,0 +1,10 @@
+# Raspberry Pi firmware settings. Board settings are in manifest.txt.
+arm_64bit=1
+kernel=kernel8.img
+disable_splash=1
+disable_overscan=1
+disable_fw_kms_setup=1
+boot_delay=0
+camera_auto_detect=0
+display_auto_detect=0
+dtoverlay=vc4-kms-v3d,noaudio

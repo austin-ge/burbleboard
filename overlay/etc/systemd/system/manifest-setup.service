@@ -1,0 +1,14 @@
+[Unit]
+Description=Read manifest.txt
+DefaultDependencies=no
+RequiresMountsFor=/boot/firmware /var
+After=systemd-udevd.service
+Before=systemd-networkd.service manifest-wifi.service manifest-board.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/manifest/setup
+
+[Install]
+WantedBy=sysinit.target

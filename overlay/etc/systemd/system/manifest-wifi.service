@@ -1,0 +1,16 @@
+[Unit]
+Description=Wi-Fi
+Requires=manifest-setup.service
+After=manifest-setup.service sys-subsystem-net-devices-wlan0.device
+BindsTo=sys-subsystem-net-devices-wlan0.device
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/sbin/wpa_supplicant -c /run/manifest/wpa.conf -i wlan0 -D nl80211
+# Power saving makes the Zero 2 W drop off the network.
+ExecStartPost=-/usr/sbin/iw dev wlan0 set power_save off
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=sys-subsystem-net-devices-wlan0.device
