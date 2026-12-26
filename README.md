@@ -35,3 +35,7 @@ sudo ./build.sh
 The image lands in `out/`. `boot/` holds the files on the MANIFEST drive and `overlay/` holds everything added to the base system; the main script is `overlay/usr/lib/manifest/board`.
 
 Keep `boot/manifest.txt` blank in this repo. Your Wi-Fi password belongs only on the SD card.
+
+## License
+
+[MIT](LICENSE) for the files in this repo. Built images also contain Debian and Raspberry Pi software under their own licenses.
