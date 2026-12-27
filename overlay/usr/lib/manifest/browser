@@ -1,6 +1,6 @@
 #!/bin/sh
 # Started by "board" as the unprivileged kiosk user: browser cage|direct
-show() { exec cog "$@" --scale="$ZOOM" --bg-color=black --webprocess-failure=exit "$URL"; }
+show() { exec cog "$@" --scale="$ZOOM" --webprocess-failure=exit "$URL"; }
 
 case $1 in
 cage)
