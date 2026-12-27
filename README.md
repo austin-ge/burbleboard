@@ -15,11 +15,13 @@ For the other boards, flash again and copy the same `manifest.txt` onto each car
 
 ## Good to know
 
+- Capital letters in the Wi-Fi name matter.
 - The Zero 2 W only sees **2.4 GHz** Wi-Fi, using WPA2 or an open network. WPA3-only networks and "click to accept" login pages won't work.
 - The page has to open without anyone logging in. Nothing is remembered between restarts.
 - When the page can't be shown, the TV says why (wrong password, no Wi-Fi, page not answering).
 - If the page is unreachable for about 90 seconds, it is taken down so nobody reads an old manifest. It returns by itself.
-- The card is never written to while running, so cutting the power is safe.
+- No TV handy, or something wrong? Set `LOG_TO_CARD=yes` in `manifest.txt`, run the board for 6 minutes, then read `boardlog.txt` on the MANIFEST drive. It never contains the Wi-Fi password.
+- The card is never written to while running (unless logging is on), so cutting the power is safe.
 - It restarts nightly at `RESTART_AT`, and also after a freeze or 15 minutes without Wi-Fi.
 - Tested in emulators only so far, not yet on a real Pi.
 - There are no automatic updates. To update, rebuild and reflash.

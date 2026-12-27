@@ -65,7 +65,13 @@ customise() {
 	# kernel modules, minus hardware these boards will never have
 	rm -rf "$ROOT/usr/lib/modules"; mkdir -p "$ROOT/usr/lib/modules"
 	cp -a "$WORK/kernel/usr/lib/modules/$KV" "$ROOT/usr/lib/modules/"
-	M=$ROOT/usr/lib/modules/$KV; rm -rf "$M"/{dtb,compiled-files.xz} "$M"/kernel/drivers/{media,staging/media,infiniband,scsi,md}
+	depmod -b "$ROOT" "$KV"
+	needs() { for m in vc4 brcmfmac brcmfmac-wcc brcmfmac-cyw zram; do modprobe -d "$ROOT" -S "$KV" --show-depends $m; done | awk '$1=="insmod" {print $2}' | sort -u; }
+	needed=$(needs); [ -n "$needed" ]
+	M=$ROOT/usr/lib/modules/$KV; rm -rf "$M"/{dtb,compiled-files.xz} "$M"/kernel/drivers/{staging/media,infiniband,scsi,md}
+	# HDMI (vc4) needs media/cec, so keep that one
+	find "$M/kernel/drivers/media" -mindepth 1 -maxdepth 1 ! -name cec -exec rm -rf {} +
+	for f in $needed; do [ -e "$f" ] || { echo "Trimmed a module the board needs: $f"; exit 1; }; done
 	depmod -b "$ROOT" "$KV"
 
 	mkdir -p "$ROOT"/usr/lib/firmware/{brcm,cypress} "$ROOT/usr/lib/modprobe.d"
@@ -78,7 +84,7 @@ customise() {
 
 	grep -q ^kiosk: "$ROOT/etc/passwd" || chroot "$ROOT" useradd --system --user-group --home-dir /run/kiosk --shell /usr/sbin/nologin --groups video,render,input kiosk
 	chroot "$ROOT" passwd -l root >/dev/null
-	chroot "$ROOT" systemctl enable seatd manifest-setup manifest-wifi manifest-board systemd-networkd systemd-resolved systemd-timesyncd
+	chroot "$ROOT" systemctl enable seatd manifest-setup manifest-wifi manifest-board manifest-log systemd-networkd systemd-resolved systemd-timesyncd
 	chroot "$ROOT" systemctl mask getty@tty1.service console-getty.service systemd-logind.service wpa_supplicant.service \
 		systemd-networkd-wait-online.service systemd-networkd-persistent-storage.service apt-daily.timer apt-daily-upgrade.timer \
 		dpkg-db-backup.timer fstrim.timer e2scrub_all.timer e2scrub_reap.service systemd-hibernate-clear.service 2>/dev/null

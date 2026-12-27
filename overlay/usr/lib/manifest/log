@@ -1,0 +1,30 @@
+#!/bin/sh
+# With LOG_TO_CARD=yes, records how the board is doing to boardlog.txt on the
+# MANIFEST drive for the first few minutes, then makes the card read-only again.
+# The Wi-Fi password is never written.
+B=/boot/firmware; L=/run/boardlog.txt
+get() { cat /run/manifest/set/$1 2>/dev/null; }
+case $(get LOG_TO_CARD) in [Yy]*) ;; *) exit 0 ;; esac
+mount -o remount,rw "$B" || exit 1
+i=0
+while [ $i -lt 20 ]; do
+	i=$((i + 1))
+	{
+		echo "BOARD LOG $i of 20   running for $(cut -d' ' -f1 /proc/uptime) s   $(date)"
+		echo "Model: $(tr -d '\0' </proc/device-tree/model)"
+		echo "WIFI_NAME=[$(get WIFI_NAME)]  password length: $(get WIFI_PASSWORD | wc -c)  PAGE_URL=[$(get PAGE_URL)]"
+		echo; echo "== Board messages"; journalctl -b -u manifest-board -o short-monotonic --no-pager | tail -n 40
+		echo; echo "== Wi-Fi"; ip -br addr; iw dev wlan0 link; wpa_cli -i wlan0 status | grep -E '^(wpa_state|ssid|freq|key_mgmt|ip_address)='
+		echo; echo "== Networks seen"; wpa_cli -i wlan0 scan_results
+		echo; echo "== Wi-Fi messages"; journalctl -b -u manifest-wifi -u systemd-networkd -o short-monotonic --no-pager | tail -n 40
+		echo; echo "== Page"; [ -n "$(get PAGE_URL)" ] && curl -sS -m 8 -o /dev/null -w 'answered with code %{http_code}\n' "$(get PAGE_URL)"
+		echo; echo "== Screen"; grep . /sys/class/drm/card*-*/status /sys/class/drm/card*-*/enabled; ps -eo etimes,rss,args | grep -E '[c]age|[c]og |[W]PEWeb' | cut -c1-110
+		echo; echo "== Memory"; free -m
+		echo; echo "== Failed services"; systemctl --failed --plain --no-legend
+		echo; echo "== Drivers"; lsmod | grep -E '^(vc4|cec|brcmfmac)'
+		echo; echo "== Kernel"; dmesg | grep -iE 'brcm|cfg80211|mmc|vc4|drm|cec|symbol|voltage|error|fail|oom' | tail -n 80
+	} >$L 2>&1
+	cp $L "$B/boardlog.tmp" && mv "$B/boardlog.tmp" "$B/boardlog.txt"; sync
+	sleep 8
+done
+mount -o remount,ro "$B"

@@ -32,6 +32,12 @@ wifi_problem() {
 	elif journalctl -b -u manifest-wifi -o cat --since=-2min 2>/dev/null | grep -q WRONG_KEY; then
 		status "Wi-Fi password was rejected by: $SSID" "Check WIFI_PASSWORD in manifest.txt on the SD card."
 	elif [ "$(uptime_s)" -gt 60 ] && ! wpa_cli -i $IF status 2>/dev/null | grep -q '^wpa_state=COMPLETED'; then
+		# Same name but for capitals? The scan list is tab-separated, name last.
+		seen=$(wpa_cli -i $IF scan_results 2>/dev/null | cut -f5- | grep -Fix -- "$SSID" | head -1)
+		if [ -n "$seen" ] && [ "$seen" != "$SSID" ]; then
+			status "Can't find Wi-Fi: $SSID" "There is a network called $seen. Capital letters matter: fix WIFI_NAME in manifest.txt."
+			return
+		fi
 		status "Can't connect to Wi-Fi: $SSID" "Check the name, and that the router has 2.4 GHz turned on (this Pi can't use 5 GHz)."
 	else
 		status "Connecting to Wi-Fi: $SSID" ""

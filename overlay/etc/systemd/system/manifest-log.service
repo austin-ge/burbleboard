@@ -1,0 +1,10 @@
+[Unit]
+Description=Save a log to the SD card when asked to
+Requires=manifest-setup.service
+After=manifest-setup.service
+
+[Service]
+ExecStart=/usr/lib/manifest/log
+
+[Install]
+WantedBy=multi-user.target
