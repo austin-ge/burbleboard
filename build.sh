@@ -119,7 +119,9 @@ customise() {
 
 image() {
 	IMG=$OUT/manifest-board.img; ID=$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')
-	echo "console=tty1 root=PARTUUID=$ID-02 rootfstype=ext4 ro rootwait quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0 video=HDMI-A-1:1920x1080M@60D systemd.show_status=false" > "$WORK/fat/cmdline.txt"
+	# MR = reduced blanking: plain M needs a faster signal than the Zero 2 W accepts,
+	# and it then falls back to 1024x768 when no TV answers at power-on
+	echo "console=tty1 root=PARTUUID=$ID-02 rootfstype=ext4 ro rootwait quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0 video=HDMI-A-1:1920x1080MR@60D systemd.show_status=false" > "$WORK/fat/cmdline.txt"
 	rm -f "$WORK"/{fat,ext}.img "$IMG"
 	truncate -s 128M "$WORK/fat.img"; mkfs.vfat -F 32 -n MANIFEST "$WORK/fat.img" >/dev/null
 	mcopy -s -i "$WORK/fat.img" "$WORK"/fat/* ::

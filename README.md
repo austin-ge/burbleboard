@@ -23,7 +23,7 @@ For the other boards, flash again and copy the same `manifest.txt` onto each car
 - No TV handy, or something wrong? Set `LOG_TO_CARD=yes` in `manifest.txt`, run the board for 6 minutes, then read `boardlog.txt` on the MANIFEST drive. It never contains the Wi-Fi password.
 - The card is never written to while running (unless logging is on), so cutting the power is safe.
 - It restarts nightly at `RESTART_AT`, and also after a freeze or 15 minutes without Wi-Fi.
-- Tested in emulators only so far, not yet on a real Pi.
+- On a real Zero 2 W, booting, Wi-Fi, the browser, and recovery from power and server outages are tested. The picture on a real TV is not tested yet.
 - There are no automatic updates. To update, rebuild and reflash.
 
 ## Build
