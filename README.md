@@ -26,6 +26,15 @@ For the other boards, flash again and copy the same `manifest.txt` onto each car
 - On a real Zero 2 W, booting, Wi-Fi, the browser, and recovery from power and server outages are tested. The picture on a real TV is not tested yet.
 - There are no automatic updates. To update, rebuild and reflash.
 
+## Know when a board is down
+Each board can report to [Uptime Kuma](https://github.com/louislam/uptime-kuma) once a minute.
+
+1. In Uptime Kuma, add a monitor of type **Push** for each board. Set **Heartbeat Interval** to 120 and **Retries** to 2.
+2. Paste its Push URL into `HEARTBEAT_URL` in that board's `manifest.txt`. The board's network must be able to reach Uptime Kuma. Keep the URL private: anyone who has it can send fake reports.
+3. If the boards are switched off at night, add a recurring **Maintenance** window for those hours so nobody gets an alert.
+
+Each report says whether the board is showing, with CPU, memory, swap, temperature, Wi-Fi signal and time since power-on. The monitor's response-time graph is really **memory used, in percent**.
+
 ## Build
 
 On Debian or Ubuntu, as root (packages needed are listed at the top of the script):

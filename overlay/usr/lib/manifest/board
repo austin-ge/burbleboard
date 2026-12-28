@@ -20,6 +20,7 @@ last=
 status() { # status "headline" "detail"
 	[ "$1$2" = "$last" ] && return
 	last="$1$2"
+	echo "$1" > /run/manifest/state   # for the heartbeat
 	printf '\033[2J\033[H\n\n    MANIFEST BOARD  %s\n\n    %s\n\n    %s\n' "$(hostname)" "$1" "$2"
 	echo "$1 $2" >&2
 }

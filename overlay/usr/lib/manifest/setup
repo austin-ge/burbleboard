@@ -13,7 +13,7 @@ while IFS= read -r line || [ -n "$line" ]; do
 	key=$(printf '%s' "${line%%=*}" | tr -d '[:space:]')
 	val=$(printf '%s' "${line#*=}" | sed 's/^[[:space:]]*//')
 	case $key in
-	WIFI_NAME|WIFI_PASSWORD|PAGE_URL|ZOOM|ROTATE|RESOLUTION|TIMEZONE|WIFI_COUNTRY|RESTART_AT|LOG_TO_CARD)
+	WIFI_NAME|WIFI_PASSWORD|PAGE_URL|ZOOM|ROTATE|RESOLUTION|TIMEZONE|WIFI_COUNTRY|RESTART_AT|LOG_TO_CARD|HEARTBEAT_URL)
 		printf '%s' "$val" > "$OUT/set/$key" ;;
 	esac
 done

@@ -1,0 +1,12 @@
+[Unit]
+Description=Report to Uptime Kuma when asked to
+Requires=manifest-setup.service
+After=manifest-setup.service
+
+[Service]
+ExecStart=/usr/lib/manifest/heartbeat
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

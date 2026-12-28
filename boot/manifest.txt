@@ -23,6 +23,10 @@ WIFI_COUNTRY=US
 # Restart itself every night at this time (24-hour). Blank = never
 RESTART_AT=04:00
 
+# Uptime Kuma: paste a "Push" monitor's URL to be told when this board is down.
+# Give each board its own monitor. Blank = off
+HEARTBEAT_URL=
+
 # yes = save boardlog.txt on this drive for the first few minutes after
 # power-on, to see what went wrong without a TV. Set back to no afterwards.
 LOG_TO_CARD=no

@@ -79,12 +79,12 @@ customise() {
 	cp -a "$WORK"/wifi/usr/lib/firmware/cypress/cyfmac4343* "$ROOT/usr/lib/firmware/cypress/"
 	cp -a "$WORK"/wifi/usr/lib/modprobe.d/* "$ROOT/usr/lib/modprobe.d/"
 
-	cp -a overlay/. "$ROOT/"; chown -R 0:0 "$ROOT"/usr/lib/manifest "$ROOT"/etc/systemd "$ROOT"/etc/fonts/local.conf "$ROOT"/etc/modprobe.d
+	cp -a overlay/. "$ROOT/"; chown -R 0:0 "$ROOT"/usr/lib/manifest "$ROOT"/etc/systemd "$ROOT"/etc/fonts/local.conf "$ROOT"/etc/modprobe.d "$ROOT"/etc/udev/rules.d
 	cp "$WORK/font/usr/share/consolefonts/Lat15-TerminusBold32x16.psf.gz" "$ROOT/usr/lib/manifest/font.psf.gz"
 
 	grep -q ^kiosk: "$ROOT/etc/passwd" || chroot "$ROOT" useradd --system --user-group --home-dir /run/kiosk --shell /usr/sbin/nologin --groups video,render,input kiosk
 	chroot "$ROOT" passwd -l root >/dev/null
-	chroot "$ROOT" systemctl enable seatd manifest-setup manifest-wifi manifest-board manifest-log systemd-networkd systemd-resolved systemd-timesyncd
+	chroot "$ROOT" systemctl enable seatd manifest-setup manifest-wifi manifest-board manifest-log manifest-heartbeat systemd-networkd systemd-resolved systemd-timesyncd
 	chroot "$ROOT" systemctl mask getty@tty1.service console-getty.service systemd-logind.service wpa_supplicant.service \
 		systemd-networkd-wait-online.service systemd-networkd-persistent-storage.service apt-daily.timer apt-daily-upgrade.timer \
 		dpkg-db-backup.timer fstrim.timer e2scrub_all.timer e2scrub_reap.service systemd-hibernate-clear.service 2>/dev/null

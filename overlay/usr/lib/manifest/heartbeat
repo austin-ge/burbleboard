@@ -1,0 +1,37 @@
+#!/bin/sh
+# With HEARTBEAT_URL set, tells an Uptime Kuma "Push" monitor once a minute
+# whether the board is showing, and how hard the Pi is working.
+RUN=${1:-/run/manifest}; EVERY=${2:-60}
+get() { cat "$RUN/set/$1" 2>/dev/null; }
+URL=$(get HEARTBEAT_URL); URL=${URL%%\?*}   # Kuma's example has ?status=... on the end
+[ -n "$URL" ] || exit 0
+case $URL in *://*) ;; *) URL="http://$URL" ;; esac
+
+cpu() { awk '/^cpu /{t=0; for(i=2;i<=9;i++) t+=$i; print t, $5+$6}' /proc/stat; }
+usage() { # sets mem (percent) and use (the whole line)
+	set -- $(free -m | awk '/^Mem/{t=$2; a=$7} /^Swap/{s=$3} END{print int((t-a)*100/t), s}'); mem=$1; swap=$2
+	set -- $was $(cpu); [ $(($3 - $1)) -gt 0 ] && busy=$((100 - ($4 - $2) * 100 / ($3 - $1))) || busy=0
+	was="$3 $4"
+	temp=$(($(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || echo 0) / 1000))
+	wifi=$(iw dev wlan0 link 2>/dev/null | awk '/signal/{print $2}')
+	up=$(($(cut -d. -f1 /proc/uptime) / 60))
+	use="cpu $busy%, memory $mem%, swap ${swap}MB, ${temp}C, wifi ${wifi:-?}dBm, on for $((up / 60))h$((up % 60))m"
+	# The kernel notes when the power supply can't keep up.
+	[ "$(cat /sys/class/hwmon/hwmon*/in0_lcrit_alarm 2>/dev/null | sort -r | head -1)" = 1 ] && use="LOW POWER, $use"
+}
+
+bad=0; was=$(cpu)
+while :; do
+	sleep "$EVERY"
+	usage
+	if pgrep -x WPEWebProcess >/dev/null; then
+		bad=0; status=up; msg="Showing the board. $use"
+	else
+		# Kuma alerts at once on "down", so be sure before saying so.
+		bad=$((bad + 1)); [ $bad -ge 2 ] || continue
+		status=down; msg="Not showing the board: $(cat "$RUN/state" 2>/dev/null) | $use"
+	fi
+	# Kuma draws "ping" as a graph, so send the memory percentage there.
+	curl -sL -m 15 -o /dev/null -G "$URL" --data-urlencode "status=$status" \
+		--data-urlencode "msg=$(hostname): $msg" --data-urlencode "ping=$mem"
+done

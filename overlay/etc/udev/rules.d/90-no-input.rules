@@ -1,0 +1,3 @@
+# The TV's remote (over HDMI) counts as a mouse, which puts an arrow on the
+# screen. A board needs no input at all, so ignore every input device.
+SUBSYSTEM=="input", ENV{LIBINPUT_IGNORE_DEVICE}="1"
