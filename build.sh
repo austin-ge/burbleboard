@@ -68,7 +68,7 @@ customise() {
 	depmod -b "$ROOT" "$KV"
 	needs() { for m in vc4 brcmfmac brcmfmac-wcc brcmfmac-cyw zram; do modprobe -d "$ROOT" -S "$KV" --show-depends $m; done | awk '$1=="insmod" {print $2}' | sort -u; }
 	needed=$(needs); [ -n "$needed" ]
-	M=$ROOT/usr/lib/modules/$KV; rm -rf "$M"/{dtb,compiled-files.xz} "$M"/kernel/drivers/{staging/media,infiniband,scsi,md}
+	M=$ROOT/usr/lib/modules/$KV; rm -rf "$M"/{dtb,compiled-files.xz} "$M"/kernel/drivers/{staging/{media,vc04_services},infiniband,scsi,md}
 	# HDMI (vc4) needs media/cec, so keep that one
 	find "$M/kernel/drivers/media" -mindepth 1 -maxdepth 1 ! -name cec -exec rm -rf {} +
 	for f in $needed; do [ -e "$f" ] || { echo "Trimmed a module the board needs: $f"; exit 1; }; done

@@ -112,7 +112,9 @@ while :; do
 		if ! clock_ok; then
 			status "Wi-Fi connected. Setting the clock..." ""
 			: "${clock_wait:=$(uptime_s)}"
-			[ $(($(uptime_s) - clock_wait)) -gt 20 ] && clock_from_web
+			# The first NTP try often goes out too early and isn't repeated for
+			# a while. NTP still corrects the clock later.
+			[ $(($(uptime_s) - clock_wait)) -ge 3 ] && clock_from_web
 			# Neither source works: carry on with the image's build date.
 			[ $(($(uptime_s) - clock_wait)) -gt 90 ] && touch /run/manifest/clock
 			sleep 1; continue
